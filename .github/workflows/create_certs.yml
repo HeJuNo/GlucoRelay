@@ -23,11 +23,16 @@ jobs:
   create_certs:
     name: Zertifikate
     needs: validate
-    runs-on: macos-26
+    runs-on: ubuntu-26.04
     outputs:
       new_certificate_needed: ${{ steps.set_output.outputs.new_certificate_needed }}
     steps:
       - uses: actions/checkout@v5
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
 
       - name: Bundler installieren
         run: gem install bundler -v 4.0.22
@@ -36,7 +41,9 @@ jobs:
         run: bundle install
 
       - name: Uhr synchronisieren
-        run: sudo sntp -sS time.windows.com
+        run: |
+          sudo chronyc waitsync 15
+          sudo chronyc -N tracking
 
       - name: Zertifikat und Profil erstellen/aktualisieren
         run: bundle exec fastlane certs || true
@@ -59,10 +66,15 @@ jobs:
   nuke_certs:
     name: Zertifikate erneuern
     needs: [validate, create_certs]
-    runs-on: macos-26
+    runs-on: ubuntu-26.04
     if: ${{ (needs.create_certs.outputs.new_certificate_needed == 'true' && vars.ENABLE_NUKE_CERTS == 'true') || vars.FORCE_NUKE_CERTS == 'true' }}
     steps:
       - uses: actions/checkout@v5
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
 
       - name: Bundler installieren
         run: gem install bundler -v 4.0.22
@@ -71,7 +83,9 @@ jobs:
         run: bundle install
 
       - name: Uhr synchronisieren
-        run: sudo sntp -sS time.windows.com
+        run: |
+          sudo chronyc waitsync 15
+          sudo chronyc -N tracking
 
       - name: Alte Zertifikate widerrufen
         run: bundle exec fastlane nuke_certs
